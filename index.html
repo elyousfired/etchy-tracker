@@ -60,6 +60,8 @@
       <span><span id="sigUpd" style="margin-right:10px"></span><button id="notifBtn" style="background:#1b1b21;color:#ececf1;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font:600 12px 'Inter Tight'">🔔 Enable alerts</button></span>
     </div>
     <div id="sigRows"></div>
+    <details style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><summary class="sub" style="cursor:pointer" id="logSum">Signal log (saved every hour on GitHub)</summary>
+      <div style="max-height:260px;overflow:auto"><table><thead><tr><th>1h candle (UTC)</th><th>Signals</th><th>Close</th><th>Price now</th></tr></thead><tbody id="logRows"></tbody></table></div></details>
     <div class="sub" style="margin-top:8px">Backtest Nov 7 to Dec 20 · 1% cost · only 6–19 trades per signal in a strong uptrend: not proven, size small.</div>
   </div>
 
@@ -310,6 +312,15 @@ async function loadSignals(){
     $('sigUpd').textContent='checked '+new Date().toLocaleTimeString();
   }catch(e){$('sigUpd').textContent='signals: '+e.message}
 }
+const SIGN={fee3:'Median fee ×3',feeVol:'Fee ×2 + vol ×3',etchyFees2:'Etchy fees ×2',volBreakout:'Vol ×3 + breakout'};
+async function loadLog(){
+  try{
+    const d=await (await fetch('/api/signals',{cache:'no-store'})).json(),now=Number($('price').textContent.replace('$',''))||null;
+    $('logSum').textContent=`Signal log: ${d.hours} hours saved${d.first?' since '+d.first.replace('T',' '):''} · ${d.fired.length} fired${d.error?' · '+d.error:''}`;
+    $('logRows').innerHTML=d.fired.map(r=>`<tr><td>${r.utc.replace('T',' ')}</td><td class="up">${Object.keys(SIGN).filter(k=>r[k]).map(k=>SIGN[k]).join(' + ')}${r.combo?' 🚀':''}</td><td>$${r.close.toPrecision(4)}</td><td>${now?pct((now/r.close-1)*100):'–'}</td></tr>`).join('')||'<tr><td colspan="4" class="sub">no signal yet</td></tr>';
+  }catch(e){$('logSum').textContent='log: '+e.message}
+}
+setTimeout(loadLog,4000);setInterval(loadLog,5*60000);
 function alertSig(name){
   if(!loadSignals.ready)return; // no alert for signals already on when the page opens
   try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+.4)}catch{}
