@@ -60,7 +60,7 @@
       <span><span id="sigUpd" style="margin-right:10px"></span><button id="notifBtn" style="background:#1b1b21;color:#ececf1;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font:600 12px 'Inter Tight'">🔔 Enable alerts</button></span>
     </div>
     <div id="sigRows"></div>
-    <div class="sub" style="margin-top:8px">Backtest Nov 7 to Dec 20 · 1% cost · only 6–16 trades per signal in a strong uptrend: not proven, size small.</div>
+    <div class="sub" style="margin-top:8px">Backtest Nov 7 to Dec 20 · 1% cost · only 6–19 trades per signal in a strong uptrend: not proven, size small.</div>
   </div>
 
   <h2>Market · ETCHY/WBTC Meteora</h2>
@@ -285,6 +285,7 @@ async function loadSignals(){
     // last closed 1h candle volume vs prior 24h
     const cc=c.filter(x=>x.time<nowH),lc=cc[cc.length-1],vBase=median(cc.slice(-25,-1).map(x=>x.volume));
     const volX=lc&&vBase?lc.volume/vBase:0;
+    const hi24=Math.max(...cc.slice(-25,-1).map(x=>x.high)),brk=lc&&lc.close>hi24;
     // Etchy fees: yesterday (closed day) vs 7 days before
     let feeDayX=null,yd=null;
     if(sigDays){const today=new Date().toISOString().slice(0,10),i=sigDays.map(d=>d.d<today).lastIndexOf(true);
@@ -296,6 +297,8 @@ async function loadSignals(){
        val:`fee ×${feeLast?(feeLast/base).toFixed(1):'–'} · volume last hour $${big(lc?.volume)} = ×${volX.toFixed(1)}`,bt:'6 trades · fastest: avg +13.6% in 6h'},
       {k:'etchy2',on:feeDayX!=null&&feeDayX>2,name:'Etchy fees ×2 yesterday (signal for today)',
        val:yd?`${yd.d}: ${usd(yd.rev)} = ×${feeDayX?.toFixed(1)} the 7-day average`:'–',bt:'12 trades · 83% pumped ≥25% · avg +28.6% in 24h'},
+      {k:'volbrk',on:volX>3&&brk,name:'ETCHY volume ×3 + breakout above 24h high',
+       val:lc?`last hour close $${lc.close.toPrecision(4)} vs 24h high $${hi24.toPrecision(4)} (${brk?'above':'below'}) · volume ×${volX.toFixed(1)}`:'–',bt:'19 trades · 58% pumped ≥25% · avg +18.9% in 24h, -1.2% in 6h (enters late) · caught the Dec 20 pump'},
     ];
     const both=S[0].on&&S[2].on;
     $('sigRows').innerHTML=(both?`<div style="background:#2fd47e22;border:1px solid #2fd47e;border-radius:10px;padding:10px;margin:8px 0;font-weight:700;color:#2fd47e">🚀 COMBO: Bitcoin fee spike + Etchy fees ×2 at the same time</div>`:'')+
