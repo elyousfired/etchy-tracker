@@ -42,17 +42,30 @@ const feeRows = Object.entries(byH).filter(([h]) => +h < nowH)
 const fees = merge(await load('fees_1h.json'), feeRows);
 await save('fees_1h.json', fees);
 
-// 3) signals on the last closed 1h candle
+// 3) signals for every closed 1h candle of the last 24h that is not logged yet (fills hours a missed run skipped)
 const cc = candles.filter((x) => x.time < nowH);
-const lc = cc.at(-1), prev = cc.slice(-25, -1);
+const fmap = new Map(fees.map((x) => [x.time, x.medianFee]));
+const rev = await j('https://api.etchy.fun/api/etchy-token/revenue');
+const days = rev.days;
+const log = await load('signals.json');
+const done = new Set(log.map((x) => x.time));
+const newRows = [];
+for (let k = cc.length - 24; k < cc.length; k++) {
+  if (k < 25 || (done.has(cc[k].time) && k !== cc.length - 1)) continue;
+  newRows.push(signalRow(k));
+}
+await save('signals.json', merge(log, newRows));
+for (const row of newRows) console.log(row.utc, 'signals:', ['fee3', 'feeVol', 'etchyFees2', 'volBreakout'].filter((k) => row[k]).join(',') || 'none');
+console.log('candles', candles.length, 'fee hours', fees.length, 'logged', newRows.length);
+
+function signalRow(k) {
+const lc = cc[k], prev = cc.slice(k - 24, k);
 const volX = lc.volume / med(prev.map((x) => x.volume));
 const hi24 = Math.max(...prev.map((x) => x.high));
-const fmap = new Map(fees.map((x) => [x.time, x.medianFee]));
 const feeLast = fmap.get(lc.time) ?? null;
 const feeBase = Math.max(med(fees.filter((x) => x.time < lc.time).slice(-24).map((x) => x.medianFee)) || 0, 0.5);
-const rev = await j('https://api.etchy.fun/api/etchy-token/revenue');
-const today = new Date(nowH * 1000).toISOString().slice(0, 10);
-const days = rev.days; const di = days.map((d) => d.d < today).lastIndexOf(true);
+const today = new Date((lc.time + 3600) * 1000).toISOString().slice(0, 10); // day when the candle closed
+const di = days.map((d) => d.d < today).lastIndexOf(true);
 const feeDayX = di >= 7 ? days[di].revenueUsd / avg(days.slice(di - 7, di).map((d) => d.revenueUsd)) : null;
 
 const s = {
@@ -67,5 +80,5 @@ const row = {
   feeX: feeLast != null ? +(feeLast / feeBase).toFixed(2) : null, etchyFeesDay: days[di]?.d, etchyFeesX: feeDayX && +feeDayX.toFixed(2),
   ...s, any: Object.values(s).some(Boolean), combo: s.fee3 && s.etchyFees2,
 };
-await save('signals.json', merge(await load('signals.json'), [row]));
-console.log(row.utc, 'signals:', Object.entries(s).filter(([, v]) => v).map(([k]) => k).join(',') || 'none', '| candles', candles.length, 'fee hours', fees.length);
+return row;
+}
