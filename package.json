@@ -1,0 +1,6 @@
+{
+  "name": "etchy-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vercel dev" }
+}

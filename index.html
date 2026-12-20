@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETCHY Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0b0b0d;--card:#141418;--line:#24242b;--txt:#ececf1;--mut:#8b8b98;--btc:#f7931a;--up:#2fd47e;--dn:#ff5a5f;--burn:#ff6b2c}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--txt);font:15px/1.45 'Inter Tight',system-ui,sans-serif;padding:28px 20px 60px}
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:26px;flex-wrap:wrap}
+  header img{width:44px;height:44px;border-radius:50%}
+  h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+  h1 span{color:var(--btc)}
+  .live{margin-left:auto;color:var(--mut);font-size:13px;display:flex;align-items:center;gap:8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--up);box-shadow:0 0 10px var(--up);animation:p 2s infinite}
+  @keyframes p{50%{opacity:.3}}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);font-weight:600;margin:30px 0 12px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card.big{grid-column:span 2}
+  @media(max-width:520px){.card.big{grid-column:span 1}}
+  .lbl{color:var(--mut);font-size:13px;margin-bottom:6px}
+  .val{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .big .val{font-size:38px}
+  .sub{color:var(--mut);font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
+  .chg{display:flex;gap:10px;margin-top:8px;font-size:13px;font-family:'JetBrains Mono',monospace}
+  .up{color:var(--up)}.dn{color:var(--dn)}
+  .btc{color:var(--btc)}.burn{color:var(--burn)}
+  .bar{height:8px;border-radius:6px;overflow:hidden;display:flex;margin-top:12px;background:#222}
+  .bar i{display:block;height:100%}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+  .legend b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  #chart{width:100%;height:200px;display:block}
+  .fees{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+  .fee{background:#1b1b21;border-radius:10px;padding:10px;text-align:center}
+  .fee .v{font-size:20px;font-weight:700}.fee .l{font-size:11px;color:var(--mut)}
+  table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--mut);font-weight:500}
+  a{color:var(--btc);text-decoration:none}
+  .err{color:var(--dn);font-size:13px}
+  footer{margin-top:34px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img id="logo" alt="" src="https://etchy.fun/brand/etchy-stone-256.png">
+    <h1>$ETCHY <span>Tracker</span></h1>
+    <div class="live"><span class="dot"></span><span id="upd">loading…</span></div>
+  </header>
+
+  <h2>Market · ETCHY/WBTC Meteora</h2>
+  <div class="grid">
+    <div class="card big"><div class="lbl">Price</div><div class="val" id="price">–</div><div class="sub" id="priceBtc"></div><div class="chg" id="chg"></div></div>
+    <div class="card"><div class="lbl">Market cap</div><div class="val" id="mc">–</div><div class="sub" id="fdv"></div></div>
+    <div class="card"><div class="lbl">Volume 24h</div><div class="val" id="vol">–</div><div class="sub" id="vol2"></div></div>
+    <div class="card"><div class="lbl">Liquidity</div><div class="val" id="liq">–</div></div>
+    <div class="card"><div class="lbl">Txns 24h</div><div class="val" id="tx">–</div><div class="sub" id="tx2"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="lbl" style="display:flex;justify-content:space-between"><span>Price · 1h candles (USD) · live</span><span id="cInfo"></span></div><div id="pc" style="height:380px"></div></div>
+  <div class="err" id="mErr"></div>
+
+  <h2>Etchy fees &amp; burn</h2>
+  <div class="grid">
+    <div class="card big"><div class="lbl">Etchy’s fees (all time)</div><div class="val btc" id="fees">–</div><div class="sub" id="feesUsd"></div>
+      <div class="bar" id="split"></div>
+      <div class="legend"><span><b style="background:var(--burn)"></b>Burned</span><span><b style="background:#8b5cf6"></b>Mining</span><span><b style="background:#3b82f6"></b>Kept by Etchy</span></div>
+    </div>
+    <div class="card"><div class="lbl">🔥 Burned</div><div class="val burn" id="burnTok">–</div><div class="sub" id="burnBtc"></div></div>
+    <div class="card"><div class="lbl">Bitcoin mining</div><div class="val" id="mine">–</div><div class="sub" id="mineUsd"></div></div>
+    <div class="card"><div class="lbl">Kept by Etchy</div><div class="val" id="kept">–</div><div class="sub" id="keptUsd"></div></div>
+    <div class="card"><div class="lbl">Paid to holders / recipients</div><div class="val" id="hold">–</div><div class="sub" id="rec"></div></div>
+    <div class="card" style="grid-column:1/-1"><div class="lbl">Daily fees vs buyback (USD)</div><svg id="chart"></svg>
+      <div class="legend"><span><b style="background:var(--btc)"></b>Fees</span><span><b style="background:var(--burn)"></b>Buyback</span><span id="today"></span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="lbl" style="display:flex;justify-content:space-between"><span>Hourly fees &amp; burn (saved every hour, UTC)</span><span id="hInfo"></span></div>
+    <div id="hc" style="height:260px"></div>
+    <div class="legend"><span><b style="background:var(--btc)"></b>Fees (sats)</span><span><b style="background:var(--burn)"></b>Burn buyback (sats)</span></div>
+    <div style="max-height:320px;overflow:auto;margin-top:12px"><table><thead><tr><th>Hour (UTC)</th><th>Fees</th><th>Burn buyback</th><th>ETCHY burned</th><th>Buybacks</th><th>Price</th><th>Total fees</th></tr></thead><tbody id="hRows"></tbody></table></div>
+  </div>
+  <div class="err" id="rErr"></div>
+
+  <h2>Bitcoin mempool</h2>
+  <div class="grid">
+    <div class="card big"><div class="lbl">Fees (sat/vB)</div>
+      <div class="fees" id="feeBox"></div></div>
+    <div class="card"><div class="lbl">Unconfirmed txs</div><div class="val" id="mcount">–</div><div class="sub" id="mvsize"></div></div>
+    <div class="card"><div class="lbl">Block height</div><div class="val" id="height">–</div><div class="sub" id="btcp"></div></div>
+    <div class="card" style="grid-column:1/-1"><div class="lbl">Latest blocks</div>
+      <table><thead><tr><th>Height</th><th>Mined</th><th>Txs</th><th>Median fee</th><th>Pool</th></tr></thead><tbody id="blocks"></tbody></table></div>
+  </div>
+
+  <footer>Data: <a href="https://etchy.fun/revenue" target="_blank">etchy.fun/revenue</a> · <a id="dsl" href="https://dexscreener.com/solana/a17ssu23iadcwlx5ykz7qxpgdlptpcsegfl9dbzjphx2" target="_blank">DexScreener</a> · <a href="https://mempool.space" target="_blank">mempool.space</a> · refreshes every 30s</footer>
+</div>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const usd=(n,d=0)=>n==null||isNaN(n)?'–':'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+const big=n=>{if(n==null)return'–';const a=Math.abs(n);return a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e3?(n/1e3).toFixed(1)+'K':String(Math.round(n))};
+const pct=v=>v==null?'':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${v.toFixed(2)}%</span>`;
+const btc=n=>n==null?'–':n.toFixed(4)+' BTC';
+const ago=t=>{const s=Date.now()/1000-t;return s<60?Math.round(s)+'s ago':s<3600?Math.round(s/60)+'m ago':(s/3600).toFixed(1)+'h ago'};
+
+function chart(days){
+  const svg=$('chart'),W=svg.clientWidth||900,H=200,pad=24;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const max=Math.max(...days.map(d=>d.rev),1),bw=(W-pad)/days.length;
+  let s='';
+  days.forEach((d,i)=>{
+    const x=pad+i*bw,h1=(d.rev/max)*(H-30),h2=(d.burn/max)*(H-30);
+    s+=`<rect x="${x+1}" y="${H-20-h1}" width="${Math.max(bw-2,1)}" height="${h1}" fill="#f7931a" opacity=".85"><title>${d.d}  fees ${usd(d.rev)}  buyback ${usd(d.burn)}</title></rect>`;
+    s+=`<rect x="${x+1}" y="${H-20-h2}" width="${Math.max(bw-2,1)}" height="${h2}" fill="#ff6b2c"/>`;
+    if(i%Math.ceil(days.length/8)===0)s+=`<text x="${x}" y="${H-5}" fill="#8b8b98" font-size="10">${d.d.slice(5)}</text>`;
+  });
+  s+=`<text x="0" y="12" fill="#8b8b98" font-size="10">${usd(max)}</text>`;
+  svg.innerHTML=s;
+}
+
+async function load(){
+  try{
+    const r=await fetch('/api/data',{cache:'no-store'}),d=await r.json();
+    const m=d.market;
+    if(m){
+      $('price').textContent='$'+m.priceUsd.toPrecision(4);
+      $('priceBtc').textContent=(m.priceNative*1e8).toFixed(2)+' sats';
+      $('chg').innerHTML=`1h ${pct(m.change?.h1)} · 6h ${pct(m.change?.h6)} · 24h ${pct(m.change?.h24)}`;
+      $('mc').textContent='$'+big(m.marketCap);$('fdv').textContent='FDV $'+big(m.fdv);
+      $('vol').textContent='$'+big(m.volume?.h24);$('vol2').textContent=`6h $${big(m.volume?.h6)} · 1h $${big(m.volume?.h1)}`;
+      $('liq').textContent='$'+big(m.liquidityUsd);
+      const t=m.txns?.h24||{};$('tx').textContent=(t.buys+t.sells).toLocaleString();
+      $('tx2').innerHTML=`<span class="up">${t.buys} buys</span> · <span class="dn">${t.sells} sells</span>`;
+      if(m.image)$('logo').src=m.image;
+      liveTick(m.priceUsd);
+      document.title=`$${m.priceUsd.toPrecision(4)} · ETCHY Tracker`;
+    }
+    $('mErr').textContent=d.marketError?('Market: '+d.marketError):'';
+    const v=d.revenue;
+    if(v){
+      $('fees').textContent=btc(v.feesBtc);$('feesUsd').textContent=usd(v.feesUsd)+' when it came in';
+      $('burnTok').textContent=big(v.burnedTokens)+' ETCHY';
+      $('burnBtc').textContent=`${btc(v.burnBtc)} · ${usd(v.burnUsd)} · ${Math.round(v.burnBtc/v.feesBtc*100)}% of fees · ${v.buybacks.toLocaleString()} buybacks`;
+      $('mine').textContent=btc(v.miningBtc);$('mineUsd').textContent=usd(v.miningUsd);
+      $('kept').textContent=btc(v.keptBtc);$('keptUsd').textContent=usd(v.keptUsd);
+      $('hold').textContent=usd(v.holdersUsd);$('rec').textContent='recipients '+usd(v.recipientsUsd);
+      const T=v.burnBtc+v.miningBtc+v.keptBtc;
+      $('split').innerHTML=`<i style="width:${v.burnBtc/T*100}%;background:var(--burn)"></i><i style="width:${v.miningBtc/T*100}%;background:#8b5cf6"></i><i style="width:${v.keptBtc/T*100}%;background:#3b82f6"></i>`;
+      if(v.days?.length){chart(v.days);const L=v.days[v.days.length-1];$('today').textContent=`· ${L.d}: fees ${usd(L.rev)}, buyback ${usd(L.burn)}`;}
+    }
+    $('rErr').textContent=d.revenueError?('Revenue: '+d.revenueError):'';
+    const mp=d.mempool;
+    if(mp.fees){const f=mp.fees;$('feeBox').innerHTML=[['Fastest',f.fastestFee],['30 min',f.halfHourFee],['1 hour',f.hourFee],['Economy',f.economyFee]].map(([l,x])=>`<div class="fee"><div class="v">${x}</div><div class="l">${l}</div></div>`).join('');}
+    $('mcount').textContent=mp.count?.toLocaleString()??'–';
+    $('mvsize').textContent=mp.vsize?`${(mp.vsize/1e6).toFixed(1)} MvB · ${Math.ceil(mp.vsize/1e6)} blocks · ${(mp.totalFeeSats/1e8).toFixed(3)} BTC fees`:'';
+    $('height').textContent=mp.height?.toLocaleString()??'–';
+    $('btcp').textContent=mp.btcUsd?'BTC '+usd(mp.btcUsd):'';
+    $('blocks').innerHTML=mp.lastBlocks.map(b=>`<tr><td><a href="https://mempool.space/block/${b.h}" target="_blank">${b.h}</a></td><td>${ago(b.t)}</td><td>${b.tx?.toLocaleString()}</td><td>~${b.medianFee?.toFixed(1)} sat/vB</td><td>${b.pool||''}</td></tr>`).join('');
+    $('upd').textContent='updated '+new Date(d.at).toLocaleTimeString();
+  }catch(e){$('upd').textContent='error: '+e.message}
+}
+// ---- price chart: 1h candles, last candle moves live ----
+let pc,cs,vs,last=null;
+function initChart(){
+  if(!window.LightweightCharts){$('cInfo').textContent='chart lib failed to load';return}
+  pc=LightweightCharts.createChart($('pc'),{autoSize:true,
+    layout:{background:{color:'transparent'},textColor:'#8b8b98',fontFamily:'Inter Tight'},
+    grid:{vertLines:{color:'#1d1d23'},horzLines:{color:'#1d1d23'}},
+    rightPriceScale:{borderColor:'#24242b'},timeScale:{borderColor:'#24242b',timeVisible:true,secondsVisible:false},
+    crosshair:{mode:0}});
+  cs=pc.addCandlestickSeries({upColor:'#2fd47e',downColor:'#ff5a5f',borderVisible:false,wickUpColor:'#2fd47e',wickDownColor:'#ff5a5f',
+    priceFormat:{type:'price',precision:5,minMove:0.00001}});
+  vs=pc.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v'});
+  pc.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
+}
+async function loadCandles(){
+  if(!cs)return;
+  try{
+    const {candles,error}=await (await fetch('/api/ohlcv',{cache:'no-store'})).json();
+    if(!candles.length){$('cInfo').textContent=error||'no candles';return}
+    const first=!last;
+    cs.setData(candles);
+    vs.setData(candles.map(c=>({time:c.time,value:c.volume,color:c.close>=c.open?'rgba(47,212,126,.35)':'rgba(255,90,95,.35)'})));
+    last={...candles[candles.length-1]};
+    if(first)pc.timeScale().setVisibleLogicalRange({from:candles.length-120,to:candles.length+3});
+    $('cInfo').textContent=candles.length+' candles';
+  }catch(e){$('cInfo').textContent='chart: '+e.message}
+}
+function liveTick(p){
+  if(!cs||!last||!p)return;
+  const hour=Math.floor(Date.now()/3600000)*3600;
+  if(hour>last.time)last={time:hour,open:last.close,high:p,low:p,close:p,volume:0};
+  last.close=p;last.high=Math.max(last.high,p);last.low=Math.min(last.low,p);
+  cs.update(last);
+}
+// ---- hourly fees/burn history ----
+let hc,hf,hb;
+function initHourly(){
+  if(!window.LightweightCharts)return;
+  hc=LightweightCharts.createChart($('hc'),{autoSize:true,
+    layout:{background:{color:'transparent'},textColor:'#8b8b98',fontFamily:'Inter Tight'},
+    grid:{vertLines:{color:'#1d1d23'},horzLines:{color:'#1d1d23'}},
+    rightPriceScale:{borderColor:'#24242b'},timeScale:{borderColor:'#24242b',timeVisible:true,secondsVisible:false}});
+  hf=hc.addHistogramSeries({color:'#f7931a',priceFormat:{type:'volume'}});
+  hb=hc.addHistogramSeries({color:'#ff6b2c',priceFormat:{type:'volume'}});
+}
+const sats=n=>n==null?'–':Math.round(n).toLocaleString()+' sats';
+async function loadHourly(){
+  try{
+    const {rows,error}=await (await fetch('/api/history',{cache:'no-store'})).json();
+    if(!rows.length){$('hInfo').textContent=error||'no data yet: first rows come in on the next hours';return}
+    const d=rows.filter(r=>r.dFeesSats!=null);
+    if(hf){hf.setData(d.map(r=>({time:r.t,value:Math.max(r.dFeesSats,0)})));hb.setData(d.map(r=>({time:r.t,value:Math.max(r.dBurnSats,0)})));hc.timeScale().fitContent();}
+    $('hInfo').textContent=`${rows.length} hours saved · last ${new Date(rows[rows.length-1].t*1000).toISOString().slice(5,16).replace('T',' ')}`;
+    $('hRows').innerHTML=rows.slice().reverse().map(r=>`<tr><td>${new Date(r.t*1000).toISOString().slice(5,16).replace('T',' ')}${r.hours>1?` <span class="dn">(${r.hours}h)</span>`:''}</td>
+      <td class="btc">${r.dFeesSats==null?'–':sats(r.dFeesSats)+' · '+usd(r.dFeesUsd)}</td>
+      <td class="burn">${r.dBurnSats==null?'–':sats(r.dBurnSats)+' · '+usd(r.dBurnUsd)}</td>
+      <td>${r.dBurnedTokens==null?'–':big(r.dBurnedTokens)}</td><td>${r.dBuybacks??'–'}</td>
+      <td>${r.priceUsd?'$'+r.priceUsd.toPrecision(4):'–'}</td><td>${(r.feesSats/1e8).toFixed(4)} BTC</td></tr>`).join('');
+  }catch(e){$('hInfo').textContent='history: '+e.message}
+}
+initChart();initHourly();
+loadHourly();setInterval(loadHourly,5*60000);
+loadCandles().then(load);
+setInterval(load,30000);
+setInterval(loadCandles,5*60000);
+</script>
+</body>
+</html>
