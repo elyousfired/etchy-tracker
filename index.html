@@ -92,6 +92,10 @@
       <div class="fees" id="feeBox"></div></div>
     <div class="card"><div class="lbl">Unconfirmed txs</div><div class="val" id="mcount">–</div><div class="sub" id="mvsize"></div></div>
     <div class="card"><div class="lbl">Block height</div><div class="val" id="height">–</div><div class="sub" id="btcp"></div></div>
+    <div class="card" style="grid-column:1/-1"><div class="lbl" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>Median fee per block (sat/vB) <span id="fInfo"></span></span><span id="fPer"></span></div>
+      <div id="fc" style="height:300px"></div>
+      <div class="legend"><span><b style="background:#f7931a"></b>Median</span><span><b style="background:#3b82f6"></b>25th–75th percentile</span><span><b style="background:#8b8b98"></b>90th</span></div>
+    </div>
     <div class="card" style="grid-column:1/-1"><div class="lbl">Latest blocks</div>
       <table><thead><tr><th>Height</th><th>Mined</th><th>Txs</th><th>Median fee</th><th>Pool</th></tr></thead><tbody id="blocks"></tbody></table></div>
   </div>
@@ -223,6 +227,35 @@ async function loadHourly(){
       <td>${r.priceUsd?'$'+r.priceUsd.toPrecision(4):'–'}</td><td>${(r.feesSats/1e8).toFixed(4)} BTC</td></tr>`).join('');
   }catch(e){$('hInfo').textContent='history: '+e.message}
 }
+// ---- median fee curve ----
+let fc,fMed,f25,f75,f90,fPeriod='24h';
+function initFees(){
+  if(!window.LightweightCharts)return;
+  fc=LightweightCharts.createChart($('fc'),{autoSize:true,
+    layout:{background:{color:'transparent'},textColor:'#8b8b98',fontFamily:'Inter Tight'},
+    grid:{vertLines:{color:'#1d1d23'},horzLines:{color:'#1d1d23'}},
+    rightPriceScale:{borderColor:'#24242b'},timeScale:{borderColor:'#24242b',timeVisible:true,secondsVisible:false}});
+  const pf={type:'price',precision:2,minMove:0.01};
+  f90=fc.addLineSeries({color:'rgba(139,139,152,.5)',lineWidth:1,lineStyle:2,priceFormat:pf,lastValueVisible:false,priceLineVisible:false});
+  f75=fc.addLineSeries({color:'rgba(59,130,246,.55)',lineWidth:1,priceFormat:pf,lastValueVisible:false,priceLineVisible:false});
+  f25=fc.addLineSeries({color:'rgba(59,130,246,.55)',lineWidth:1,priceFormat:pf,lastValueVisible:false,priceLineVisible:false});
+  fMed=fc.addLineSeries({color:'#f7931a',lineWidth:2,priceFormat:pf});
+  $('fPer').innerHTML=['24h','3d','1w','1m','3m','1y'].map(p=>`<button data-p="${p}" style="background:${p===fPeriod?'#f7931a':'#1b1b21'};color:${p===fPeriod?'#000':'#ececf1'};border:0;border-radius:6px;padding:4px 9px;margin-left:4px;cursor:pointer;font:600 12px 'Inter Tight'">${p}</button>`).join('');
+  $('fPer').onclick=e=>{const p=e.target.dataset.p;if(!p)return;fPeriod=p;[...$('fPer').children].forEach(b=>{const on=b.dataset.p===p;b.style.background=on?'#f7931a':'#1b1b21';b.style.color=on?'#000':'#ececf1'});loadFees(true)};
+}
+async function loadFees(fit){
+  if(!fMed)return;
+  try{
+    const {points,error,exact}=await (await fetch('/api/feerates?period='+fPeriod,{cache:'no-store'})).json();
+    if(!points.length){$('fInfo').textContent='· '+(error||'no data');return}
+    const s=k=>points.map(p=>({time:p.time,value:p[k]}));
+    fMed.setData(s('median'));f25.setData(s('p25'));f75.setData(s('p75'));f90.setData(s('p90'));
+    if(fit!==false)fc.timeScale().fitContent();
+    const m=points.map(p=>p.median).sort((a,b)=>a-b);
+    $('fInfo').textContent=`· ${fPeriod}: now ${points[points.length-1].median.toFixed(2)} · avg median ${(m.reduce((a,b)=>a+b,0)/m.length).toFixed(2)} · max ${m[m.length-1].toFixed(1)}${exact?' · exact per block':' · mempool.space rounds these to whole sat/vB'}`;
+  }catch(e){$('fInfo').textContent='· '+e.message}
+}
+initFees();loadFees(true);setInterval(()=>loadFees(false),5*60000);
 initChart();initHourly();
 loadHourly();setInterval(loadHourly,5*60000);
 loadCandles().then(load);
