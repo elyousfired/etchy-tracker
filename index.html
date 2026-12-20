@@ -291,14 +291,14 @@ async function loadSignals(){
     if(sigDays){const today=new Date().toISOString().slice(0,10),i=sigDays.map(d=>d.d<today).lastIndexOf(true);
       if(i>=7){yd=sigDays[i];const a=avg(sigDays.slice(i-7,i).map(d=>d.rev));feeDayX=a>0?yd.rev/a:null}}
     const S=[
-      {k:'fee3',on:feeLast!=null&&feeLast>3*base&&feeLast>=3,name:'BTC median fee ×3 (≥3 sat/vB)',
+      {k:'fee3',on:feeLast!=null&&feeLast>3*base&&feeLast>=3,name:'1h: BTC median fee ×3 (≥3 sat/vB)',
        val:`last hour ${feeLast?.toFixed(2)??'–'} vs normal ${base.toFixed(2)} → ×${feeLast?(feeLast/base).toFixed(1):'–'} · this hour so far ${feeNow?.toFixed(2)??'–'}`,bt:'9 trades · 67% pumped ≥25% · avg +25% in 24h'},
-      {k:'feevol',on:feeLast!=null&&feeLast>2*base&&feeLast>=2&&volX>3,name:'BTC median fee ×2 + ETCHY volume ×3',
-       val:`fee ×${feeLast?(feeLast/base).toFixed(1):'–'} · volume last hour $${big(lc?.volume)} = ×${volX.toFixed(1)}`,bt:'6 trades · fastest: avg +13.6% in 6h'},
+      {k:'feevol',on:feeLast!=null&&feeLast>2*base&&feeLast>=2&&volX>3,name:'1h: BTC median fee ×2 + ETCHY 1h candle volume ×3',
+       val:`fee ×${feeLast?(feeLast/base).toFixed(1):'–'} · last closed 1h candle volume $${big(lc?.volume)} = ×${volX.toFixed(1)}`,bt:'6 trades · fastest: avg +13.6% in 6h'},
       {k:'etchy2',on:feeDayX!=null&&feeDayX>2,name:'Etchy fees ×2 yesterday (signal for today)',
        val:yd?`${yd.d}: ${usd(yd.rev)} = ×${feeDayX?.toFixed(1)} the 7-day average`:'–',bt:'12 trades · 83% pumped ≥25% · avg +28.6% in 24h'},
-      {k:'volbrk',on:volX>3&&brk,name:'ETCHY volume ×3 + breakout above 24h high',
-       val:lc?`last hour close $${lc.close.toPrecision(4)} vs 24h high $${hi24.toPrecision(4)} (${brk?'above':'below'}) · volume ×${volX.toFixed(1)}`:'–',bt:'19 trades · 58% pumped ≥25% · avg +18.9% in 24h, -1.2% in 6h (enters late) · caught the Dec 20 pump'},
+      {k:'volbrk',on:volX>3&&brk,name:'1h candle: volume ×3 + close above the highs of the previous 24 1h candles',
+       val:lc?`last closed 1h candle (${new Date(lc.time*1000).toISOString().slice(11,16)} UTC): close $${lc.close.toPrecision(4)} vs highest of previous 24 1h candles $${hi24.toPrecision(4)} (${brk?'above':'below'}) · volume ×${volX.toFixed(1)} the median 1h candle`:'–',bt:'19 trades · 58% pumped ≥25% · avg +18.9% in 24h, -1.2% in 6h (enters late) · caught the Dec 20 pump'},
     ];
     const both=S[0].on&&S[2].on;
     $('sigRows').innerHTML=(both?`<div style="background:#2fd47e22;border:1px solid #2fd47e;border-radius:10px;padding:10px;margin:8px 0;font-weight:700;color:#2fd47e">🚀 COMBO: Bitcoin fee spike + Etchy fees ×2 at the same time</div>`:'')+
