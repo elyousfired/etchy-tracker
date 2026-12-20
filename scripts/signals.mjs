@@ -1,4 +1,4 @@
-// Hourly: keep 1h candles + hourly BTC median fee forever, and log the 4 live signals for the last closed 1h candle.
+﻿// Hourly: keep 1h candles + hourly BTC median fee forever, and log the 4 live signals for the last closed 1h candle.
 // Same rules as the site panel and backtest/bt.mjs. Plain Node, no AI, no keys.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
@@ -10,9 +10,9 @@ const save = (n, rows) => writeFile(f(n), JSON.stringify(rows).replace(/},{/g, '
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 async function j(url, text) {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     try { const r = await fetch(url); if (r.ok) return text ? r.text() : r.json(); } catch {}
-    await new Promise((s) => setTimeout(s, 3000));
+    await new Promise((s) => setTimeout(s, 8000));
   }
   throw new Error('failed ' + url);
 }
@@ -45,8 +45,8 @@ await save('fees_1h.json', fees);
 // 3) signals for every closed 1h candle of the last 24h that is not logged yet (fills hours a missed run skipped)
 const cc = candles.filter((x) => x.time < nowH);
 const fmap = new Map(fees.map((x) => [x.time, x.medianFee]));
-const rev = await j('https://api.etchy.fun/api/etchy-token/revenue');
-const days = rev.days;
+let days = [];
+try { days = (await j('https://api.etchy.fun/api/etchy-token/revenue')).days; } catch (e) { console.log('etchy api unavailable:', e.message); }
 const log = await load('signals.json');
 const done = new Set(log.map((x) => x.time));
 const newRows = [];

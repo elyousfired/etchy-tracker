@@ -1,4 +1,4 @@
-// Hourly snapshot of Etchy fees + burn (+ price). Plain Node, no AI, no keys.
+﻿// Hourly snapshot of Etchy fees + burn (+ price). Plain Node, no AI, no keys.
 // Appends one row per UTC hour to data/hourly.json. Run: node scripts/snapshot.mjs
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
@@ -6,12 +6,12 @@ const FILE = new URL('../data/hourly.json', import.meta.url);
 const PAIR = 'A17Ssu23iAdcwLx5YkZ7QxpgdLptpcsegfL9dBZJPhx2';
 
 async function j(url) {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     try {
       const r = await fetch(url, { headers: { accept: 'application/json' } });
       if (r.ok) return r.json();
     } catch {}
-    await new Promise((s) => setTimeout(s, 3000));
+    await new Promise((s) => setTimeout(s, 8000));
   }
   throw new Error('failed ' + url);
 }
