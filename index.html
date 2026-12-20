@@ -54,6 +54,15 @@
     <div class="live"><span class="dot"></span><span id="upd">loading…</span></div>
   </header>
 
+  <div class="card" id="sigCard" style="margin-bottom:6px">
+    <div class="lbl" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <span style="font-weight:700;color:var(--txt);font-size:15px">⚡ Pump signals (live)</span>
+      <span><span id="sigUpd" style="margin-right:10px"></span><button id="notifBtn" style="background:#1b1b21;color:#ececf1;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font:600 12px 'Inter Tight'">🔔 Enable alerts</button></span>
+    </div>
+    <div id="sigRows"></div>
+    <div class="sub" style="margin-top:8px">Backtest Nov 7 to Dec 20 · 1% cost · only 6–16 trades per signal in a strong uptrend: not proven, size small.</div>
+  </div>
+
   <h2>Market · ETCHY/WBTC Meteora</h2>
   <div class="grid">
     <div class="card big"><div class="lbl">Price</div><div class="val" id="price">–</div><div class="sub" id="priceBtc"></div><div class="chg" id="chg"></div></div>
@@ -255,6 +264,57 @@ async function loadFees(fit){
     $('fInfo').textContent=`· ${fPeriod}: now ${points[points.length-1].median.toFixed(2)} · avg median ${(m.reduce((a,b)=>a+b,0)/m.length).toFixed(2)} · max ${m[m.length-1].toFixed(1)}${exact?' · exact per block':' · mempool.space rounds these to whole sat/vB'}`;
   }catch(e){$('fInfo').textContent='· '+e.message}
 }
+// ---- live signals (same rules as the backtest) ----
+let sigDays=null,sigCandles=null,sigPrev={};
+const median=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+async function loadSignals(){
+  try{
+    const [fr,oh,dt]=await Promise.all([
+      fetch('/api/feerates?period=24h',{cache:'no-store'}).then(r=>r.json()),
+      fetch('/api/ohlcv',{cache:'no-store'}).then(r=>r.json()),
+      sigDays?null:fetch('/api/data',{cache:'no-store'}).then(r=>r.json())]);
+    if(dt)sigDays=dt.revenue?.days;
+    const c=oh.candles||[],pts=fr.points||[];
+    // hourly average of block median fee
+    const fh={};for(const p of pts){const h=Math.floor(p.time/3600)*3600;(fh[h]||=[]).push(p.median)}
+    const hrs=Object.keys(fh).map(Number).sort((a,b)=>a-b),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+    const nowH=Math.floor(Date.now()/3600000)*3600,closed=hrs.filter(h=>h<nowH);
+    const lastH=closed[closed.length-1],feeLast=lastH!=null?avg(fh[lastH]):null;
+    const base=Math.max(median(closed.slice(-25,-1).map(h=>avg(fh[h])))||0,0.5);
+    const feeNow=fh[nowH]?avg(fh[nowH]):null;
+    // last closed 1h candle volume vs prior 24h
+    const cc=c.filter(x=>x.time<nowH),lc=cc[cc.length-1],vBase=median(cc.slice(-25,-1).map(x=>x.volume));
+    const volX=lc&&vBase?lc.volume/vBase:0;
+    // Etchy fees: yesterday (closed day) vs 7 days before
+    let feeDayX=null,yd=null;
+    if(sigDays){const today=new Date().toISOString().slice(0,10),i=sigDays.map(d=>d.d<today).lastIndexOf(true);
+      if(i>=7){yd=sigDays[i];const a=avg(sigDays.slice(i-7,i).map(d=>d.rev));feeDayX=a>0?yd.rev/a:null}}
+    const S=[
+      {k:'fee3',on:feeLast!=null&&feeLast>3*base&&feeLast>=3,name:'BTC median fee ×3 (≥3 sat/vB)',
+       val:`last hour ${feeLast?.toFixed(2)??'–'} vs normal ${base.toFixed(2)} → ×${feeLast?(feeLast/base).toFixed(1):'–'} · this hour so far ${feeNow?.toFixed(2)??'–'}`,bt:'9 trades · 67% pumped ≥25% · avg +25% in 24h'},
+      {k:'feevol',on:feeLast!=null&&feeLast>2*base&&feeLast>=2&&volX>3,name:'BTC median fee ×2 + ETCHY volume ×3',
+       val:`fee ×${feeLast?(feeLast/base).toFixed(1):'–'} · volume last hour $${big(lc?.volume)} = ×${volX.toFixed(1)}`,bt:'6 trades · fastest: avg +13.6% in 6h'},
+      {k:'etchy2',on:feeDayX!=null&&feeDayX>2,name:'Etchy fees ×2 yesterday (signal for today)',
+       val:yd?`${yd.d}: ${usd(yd.rev)} = ×${feeDayX?.toFixed(1)} the 7-day average`:'–',bt:'12 trades · 83% pumped ≥25% · avg +28.6% in 24h'},
+    ];
+    const both=S[0].on&&S[2].on;
+    $('sigRows').innerHTML=(both?`<div style="background:#2fd47e22;border:1px solid #2fd47e;border-radius:10px;padding:10px;margin:8px 0;font-weight:700;color:#2fd47e">🚀 COMBO: Bitcoin fee spike + Etchy fees ×2 at the same time</div>`:'')+
+      S.map(s=>`<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)">
+        <span style="min-width:74px;text-align:center;border-radius:6px;padding:3px 0;font:700 12px 'JetBrains Mono';background:${s.on?'#2fd47e':'#24242b'};color:${s.on?'#000':'#8b8b98'}">${s.on?'SIGNAL':'waiting'}</span>
+        <div><div style="font-weight:600">${s.name}</div><div class="sub">${s.val}</div><div class="sub" style="font-size:12px">backtest: ${s.bt}</div></div></div>`).join('');
+    $('sigCard').style.borderColor=S.some(s=>s.on)?'#2fd47e':'';
+    for(const s of S){if(s.on&&!sigPrev[s.k])alertSig(s.name);sigPrev[s.k]=s.on}
+    $('sigUpd').textContent='checked '+new Date().toLocaleTimeString();
+  }catch(e){$('sigUpd').textContent='signals: '+e.message}
+}
+function alertSig(name){
+  if(!loadSignals.ready)return; // no alert for signals already on when the page opens
+  try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+.4)}catch{}
+  if(window.Notification&&Notification.permission==='granted')new Notification('ETCHY signal',{body:name});
+}
+$('notifBtn').onclick=()=>window.Notification&&Notification.requestPermission().then(p=>$('notifBtn').textContent=p==='granted'?'🔔 Alerts on':'🔕 Blocked');
+if(window.Notification&&Notification.permission==='granted')$('notifBtn').textContent='🔔 Alerts on';
+loadSignals().then(()=>loadSignals.ready=true);setInterval(loadSignals,60000);
 initFees();loadFees(true);setInterval(()=>loadFees(false),5*60000);
 initChart();initHourly();
 loadHourly();setInterval(loadHourly,5*60000);
